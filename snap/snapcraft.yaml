@@ -21,6 +21,7 @@ platforms:
 parts:
   tessl:
     plugin: nil
+    build-packages: [patchelf]
     source:
       - on amd64: https://install.tessl.io/binaries/$CRAFT_PROJECT_VERSION/tessl-$CRAFT_PROJECT_VERSION-linux-x64.tar.gz
       - on arm64: https://install.tessl.io/binaries/$CRAFT_PROJECT_VERSION/tessl-$CRAFT_PROJECT_VERSION-linux-arm64.tar.gz
@@ -30,6 +31,15 @@ parts:
     override-build: |
       install -D -m 0755 tessl-$CRAFT_PROJECT_VERSION-linux-* "$CRAFT_PART_INSTALL/bin/tessl"
       mkdir -p "$CRAFT_PART_INSTALL/usr/share/tessl"
+      sha256sum "$CRAFT_PART_INSTALL/bin/tessl" | cut -d " " -f 1 > "$CRAFT_PART_INSTALL/usr/share/tessl/upstream-binary.sha256"
+      case "$CRAFT_ARCH_BUILD_FOR" in
+        amd64) interpreter=/snap/core24/current/lib64/ld-linux-x86-64.so.2 ;;
+        arm64) interpreter=/snap/core24/current/lib/ld-linux-aarch64.so.1 ;;
+        *) exit 1 ;;
+      esac
+      patchelf --set-interpreter "$interpreter" \
+        --force-rpath --set-rpath "/snap/core24/current/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR" \
+        "$CRAFT_PART_INSTALL/bin/tessl"
       sha256sum "$CRAFT_PART_INSTALL/bin/tessl" | cut -d " " -f 1 > "$CRAFT_PART_INSTALL/usr/share/tessl/binary.sha256"
 
 apps:

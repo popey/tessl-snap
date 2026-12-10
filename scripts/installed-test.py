@@ -38,6 +38,22 @@ try:
     digest = hashlib.sha256((root / 'bin/tessl').read_bytes()).hexdigest()
     assert digest == (root / 'usr/share/tessl/binary.sha256').read_text().strip()
     report.update(version=version, binary_sha256=digest, architectures=meta['architectures'])
+    report['upstream_binary_sha256'] = (root / 'usr/share/tessl/upstream-binary.sha256').read_text().strip()
+    architecture = meta['architectures'][0]
+    interpreter, triplet = {
+        'amd64': ('/snap/core24/current/lib64/ld-linux-x86-64.so.2', 'x86_64-linux-gnu'),
+        'arm64': ('/snap/core24/current/lib/ld-linux-aarch64.so.1', 'aarch64-linux-gnu'),
+    }[architecture]
+    elf = subprocess.check_output(['readelf', '-l', '-d', str(root / 'bin/tessl')], text=True)
+    (results / 'elf.txt').write_text(elf)
+    assert f'Requesting program interpreter: {interpreter}' in elf
+    assert re.search(r'\(RPATH\).*\[/snap/core24/current/lib/' + triplet + r'\]', elf), elf
+    libraries = subprocess.check_output([interpreter, '--list', str(root / 'bin/tessl')], text=True)
+    (results / 'libraries.txt').write_text(libraries)
+    assert 'not found' not in libraries
+    targets = [line.split('=>', 1)[1].strip().split()[0] for line in libraries.splitlines() if '=>' in line]
+    assert targets and all(path.startswith('/snap/core24/current/') for path in targets), targets
+    report['library_paths'] = targets
     actual = run('version', ['--version']).strip()
     assert re.fullmatch(r'(?:tessl\s+)?' + re.escape(version), actual, re.IGNORECASE), actual
     help_text = run('help', ['--help'])
