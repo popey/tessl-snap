@@ -43,7 +43,7 @@ try:
     help_text = run('help', ['--help'])
     assert all(word in help_text.lower() for word in ('usage', 'login', 'install', 'cli')), help_text
     cli_help = run('cli-help', ['cli', '--help'])
-    assert 'update' in cli_help and 'Usage' in cli_help, cli_help
+    assert all(text in cli_help for text in ('tessl cli update', '--target', '--channel', '--dry-run', 'CLI self-management commands')), cli_help
     assert run('version-again', ['--version']).strip() == actual
     assert hashlib.sha256((root / 'bin/tessl').read_bytes()).hexdigest() == digest
     report['passed'] = True
