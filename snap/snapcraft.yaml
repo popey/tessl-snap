@@ -1,6 +1,6 @@
 name: tessl
 base: core24
-version: '0.128.0'
+version: '0.129.0'
 summary: Agent Enablement Platform that gives your agents the context they're missing.
 description: |
   Install usage docs for your favorite open source library from the Tessl Spec Registry
@@ -24,12 +24,18 @@ parts:
     source:
       - on amd64: https://install.tessl.io/binaries/$CRAFT_PROJECT_VERSION/tessl-$CRAFT_PROJECT_VERSION-linux-x64.tar.gz
       - on arm64: https://install.tessl.io/binaries/$CRAFT_PROJECT_VERSION/tessl-$CRAFT_PROJECT_VERSION-linux-arm64.tar.gz
+    source-checksum:
+      - on amd64: sha256/88250b3cf923a793c24f538000876fc71f2a2ae9e2b45722bbad9ddb18de62b5
+      - on arm64: sha256/9e4bf28b64b6e05fce0b8e4af97a82540b541406d221eb53eec60212d28a380d
     override-build: |
-      install -D -m 0755 tessl-$CRAFT_PROJECT_VERSION-linux-* $CRAFT_PART_INSTALL/bin/tessl
+      install -D -m 0755 tessl-$CRAFT_PROJECT_VERSION-linux-* "$CRAFT_PART_INSTALL/bin/tessl"
+      mkdir -p "$CRAFT_PART_INSTALL/usr/share/tessl"
+      sha256sum "$CRAFT_PART_INSTALL/bin/tessl" | cut -d " " -f 1 > "$CRAFT_PART_INSTALL/usr/share/tessl/binary.sha256"
 
 apps:
   tessl:
     command: bin/tessl
     environment:
+      TESSL_DISABLE_UPDATE: "true"
       TESSL_MANAGED_BY_NPM: "0"
       TESSL_AUTO_UPDATE_INTERVAL_MINUTES: "0"
