@@ -35,7 +35,7 @@ jobs:
           SNAP_FILE: ${{ steps.build.outputs.snap }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-yaml
+          sudo apt-get install -y python3-yaml binutils
           sudo snap install --classic --dangerous "$SNAP_FILE"
       - name: Verify installed identity and CLI help offline
         run: sudo unshare --net -- runuser -u runner -- env TESSL_DISPOSABLE_TEST=1 python3 scripts/installed-test.py

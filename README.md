@@ -31,7 +31,9 @@ snapcraft --use-lxd
 
 Pull requests run an LXD build, official Store review, classic installation and
 version/help checks in a disposable account with networking disabled. Evidence
-includes installed metadata, a binary SHA-256 receipt and captured command output.
+includes installed metadata, original and packaged binary SHA-256 receipts, ELF
+loader/library paths and captured command output. The native executable is patched
+to use the core24 loader and libraries.
 These tests do not log in or exercise account-backed operations. Runtime checks
 require `TESSL_DISPOSABLE_TEST=1` and refuse an existing `~/.tessl` profile.
 
