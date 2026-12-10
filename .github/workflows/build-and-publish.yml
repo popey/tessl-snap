@@ -1,43 +1,56 @@
-name: Build and publish to Snap Store
-
+name: Build, test and publish to edge
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
-
+permissions:
+  contents: read
 jobs:
-  build-and-publish:
-    runs-on: ubuntu-latest
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Build snap
-        uses: snapcore/action-build@v1
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Validate release update guards
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-yaml openssl
+          python3 -m unittest discover -s scripts -p "test_*.py"
+      - name: Build with LXD
+        uses: canonical/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1
         id: build
-
-      - name: Install snap
+        with:
+          snapcraft-args: --use-lxd
+      - name: Review snap
+        uses: diddlesnaps/snapcraft-review-action@v1.3.1
+        with:
+          snap: ${{ steps.build.outputs.snap }}
+          isClassic: 'true'
+      - name: Install classic snap and test dependencies
+        env:
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
         run: |
-          sudo snap install --classic --dangerous ${{ steps.build.outputs.snap }}
-
-      - name: Test snap
-        run: |
-          # Basic smoke test
-          tessl --version
-          echo "Snap installed and executable successfully"
-
-      - name: Publish to Snap Store
+          sudo apt-get update
+          sudo apt-get install -y python3-yaml binutils
+          sudo snap install --classic --dangerous "$SNAP_FILE"
+      - name: Verify installed identity and CLI help offline
+        run: sudo unshare --net -- runuser -u runner -- env TESSL_DISPOSABLE_TEST=1 python3 scripts/installed-test.py
+      - name: Retain snap and test evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: snap-amd64
+          path: |
+            ${{ steps.build.outputs.snap }}
+            test-results/
+            /home/runner/.local/state/snapcraft/log/
+          retention-days: 14
+      - name: Publish tested artifact to edge
         uses: snapcore/action-publish@v1
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         with:
           snap: ${{ steps.build.outputs.snap }}
           release: edge
-
-      - name: Upload snap artifact
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: tessl-snap
-          path: "*.snap"
