@@ -19,9 +19,16 @@ platforms:
   arm64:
 
 parts:
+  patchelf:
+    plugin: autotools
+    source: https://github.com/NixOS/patchelf/releases/download/0.19.3/patchelf-0.19.3.tar.gz
+    source-checksum: sha256/fac76a3c0b730e8d53ea1d10cd6015322d78c9900af91736f2cca51d5837b612
+    autotools-configure-parameters: [--prefix=/usr]
+    build-packages: [g++, make, autoconf, automake]
+    prime: ['-*']
   tessl:
     plugin: nil
-    build-packages: [patchelf]
+    after: [patchelf]
     source:
       - on amd64: https://install.tessl.io/binaries/$CRAFT_PROJECT_VERSION/tessl-$CRAFT_PROJECT_VERSION-linux-x64.tar.gz
       - on arm64: https://install.tessl.io/binaries/$CRAFT_PROJECT_VERSION/tessl-$CRAFT_PROJECT_VERSION-linux-arm64.tar.gz
@@ -37,7 +44,7 @@ parts:
         arm64) interpreter=/snap/core24/current/lib/ld-linux-aarch64.so.1 ;;
         *) exit 1 ;;
       esac
-      patchelf --set-interpreter "$interpreter" \
+      "$CRAFT_STAGE/usr/bin/patchelf" --set-interpreter "$interpreter" \
         --force-rpath --set-rpath "/snap/core24/current/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR" \
         "$CRAFT_PART_INSTALL/bin/tessl"
       sha256sum "$CRAFT_PART_INSTALL/bin/tessl" | cut -d " " -f 1 > "$CRAFT_PART_INSTALL/usr/share/tessl/binary.sha256"

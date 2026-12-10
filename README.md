@@ -34,6 +34,9 @@ version/help checks in a disposable account with networking disabled. Evidence
 includes installed metadata, original and packaged binary SHA-256 receipts, ELF
 loader/library paths and captured command output. The native executable is patched
 to use the core24 loader and libraries.
+The build pins patchelf 0.19.3 because core24's 0.18.0 corrupts this executable's
+program-header coverage when growing the interpreter and RPATH. The tool is built
+from its checksum-pinned release archive and excluded from the final snap.
 These tests do not log in or exercise account-backed operations. Runtime checks
 require `TESSL_DISPOSABLE_TEST=1` and refuse an existing `~/.tessl` profile.
 
