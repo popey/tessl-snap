@@ -1,82 +1,49 @@
 # Tessl Snap
 
-This repository contains the Snapcraft configuration to package [Tessl](https://tessl.io) for the Snap Store.
+Packages the native [Tessl CLI](https://tessl.io) with classic confinement on core24.
+The recipe declares amd64 and arm64; current runtime validation covers amd64 only.
 
-## Automated Version Sync
+## Verified releases
 
-This repository uses GitHub Actions to automatically check for new upstream Tessl releases and update the snap package accordingly. The snap is a [classic-confined](https://snapcraft.io/docs/snap-confinement) snap that bundles the prebuilt Linux binary published at `install.tessl.io`.
+The daily update workflow reads the stable channel at
+https://install.tessl.io/.well-known/tessl/latest.txt, also used by Tessl's own
+installer. Beta, nightly and head versions are rejected. It verifies each release's
+`SHA256SUMS.sig` with `snap/local/release-key.pem`, then updates the version and both
+architecture-specific SHA-256 checksums in one pull request. Downgrades and checksum
+changes for an unchanged version are rejected. Signing-key rotation needs review.
 
-### How it works
+The key was obtained from the official https://get.tessl.io installer and confirmed
+against the integrity-verified `@tessl/cli` 0.129.0 npm installer. Its signature verifies
+the 0.129.0 manifest. The feed is a discovery source; the signed manifest supplies
+asset integrity. Snapcraft checks the pinned archive checksum before extraction.
 
-1. **Version Check**: Daily at 10:00 UTC, a GitHub Action fetches https://get.tessl.io and extracts the embedded `TESSL_VERSION`
-2. **Auto Update**: If a new version is detected, it creates a pull request updating `snap/snapcraft.yaml`
-3. **Build**: Merging the PR triggers `build-and-publish.yml`, which downloads the matching `tessl-<version>-linux-<arch>.tar.gz` from `install.tessl.io`, builds the snap, smoke-tests it, and publishes to the Snap Store edge channel
+Rehearse release discovery without changing the recipe:
 
-## Setup Instructions
-
-### Prerequisites
-
-1. Fork or clone this repo to `github.com/popey/tessl-snap`
-2. Create a [GitHub Personal Access Token (PAT)](https://github.com/settings/tokens) with `repo` scope
-
-### Set up GitHub Secrets
-
-- `GH_TOKEN`: A GitHub Personal Access Token with `repo` scope, used by the sync workflow to open PRs
-- `SNAPCRAFT_STORE_CREDENTIALS`: Snapcraft credentials, exported with:
-  ```bash
-  snapcraft export-login --snaps=tessl --channels=edge,stable snapcraft-token
-  cat snapcraft-token
-  ```
-  Add the entire content as a secret.
-
-### Workflow
-
-- `build-and-publish.yml` runs on every push to `main`, builds the snap, smoke-tests it, and publishes to the `edge` channel.
-- Promote to stable when ready: `snapcraft promote tessl --from-channel edge --to-channel stable`.
-
-## Manual Build (Local Development)
-
-If you want to build locally:
-
-```bash
-# Build using Launchpad (for multiple architectures)
-snapcraft remote-build --launchpad-accept-public-upload
-
-# Upload to the store
-export SNAPCRAFT_STORE_CREDENTIALS=$(cat snapcraft_creds)
-for f in tessl*.snap; do snapcraft upload "$f"; done
-
-# Or build locally (your architecture only)
-snapcraft
-
-# Install for testing (classic confinement)
-sudo snap install --classic --dangerous tessl_*.snap
+```sh
+python3 scripts/update-release.py --check
 ```
 
-## Workflows
+## Build and validation
 
-### sync-version-with-upstream.yml
-- **Schedule**: Runs daily at 10:00 UTC
-- **Trigger**: Can also be manually triggered from Actions tab
-- **Function**: Reads the embedded `TESSL_VERSION` from https://get.tessl.io and opens a PR if it differs from `snap/snapcraft.yaml`
+```sh
+snapcraft --use-lxd
+```
 
-### build-and-publish.yml
-- **Trigger**: Runs on push to `main` branch
-- **Function**: Builds snap in GitHub Actions, runs tests, and publishes to Snap Store edge channel
+Pull requests run an LXD build, official Store review, classic installation and
+version/help checks in a disposable account with networking disabled. Evidence
+includes installed metadata, original and packaged binary SHA-256 receipts, ELF
+loader/library paths and captured command output. The native executable is patched
+to use the core24 loader and libraries.
+The build pins patchelf 0.19.3 because core24's 0.18.0 corrupts this executable's
+program-header coverage when growing the interpreter and RPATH. The tool is built
+from its checksum-pinned release archive and excluded from the final snap.
+These tests do not log in or exercise account-backed operations. Runtime checks
+require `TESSL_DISPOSABLE_TEST=1` and refuse an existing `~/.tessl` profile.
 
-### test-snap-can-build.yml
-- **Trigger**: Runs on pushes and pull requests against `main`
-- **Function**: Builds the snap and runs `snapcraft-review-action` to catch packaging issues before merge
+The snap disables Tessl self-updates so the installed executable remains managed
+by snapd. Main-branch publication builds and validates its own exact artifact through
+the same checks before publishing only to edge using the existing scoped repository
+credential. Stable promotion remains manual.
 
-## Architecture
-
-The snap supports:
-- amd64 (x86_64)
-- arm64 (aarch64)
-
-## References
-
-- Inspired by [Snapcrafters](https://github.com/snapcrafters) automation patterns
-- [Discord snap](https://github.com/snapcrafters/discord) - automated version sync example
-- [Signal Desktop snap](https://github.com/snapcrafters/signal-desktop) - full CI/CD example
-- [Snapcrafters Guide](https://forum.snapcraft.io/t/automatic-snap-refreshes-using-github-actions-snapcrafters-guide/33444)
+ARM runtime validation is deferred until suitable hardware is available; an
+architecture declaration or checksum alone is not runtime evidence.

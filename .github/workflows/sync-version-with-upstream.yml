@@ -1,70 +1,36 @@
-name: 🔄 Sync version with upstream
-
+name: Sync verified native release
 on:
   schedule:
     - cron: '0 10 * * *'
   workflow_dispatch:
-
 permissions:
   contents: write
   pull-requests: write
-
 jobs:
   sync-version:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Get latest version from get.tessl.io
-        id: latest
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Install release verification dependencies
         run: |
-          LATEST_VERSION=$(curl -fsSL https://get.tessl.io | grep -E '^[[:space:]]*TESSL_VERSION="' | head -1 | sed -E 's/.*TESSL_VERSION="([^"]+)".*/\1/')
-          if [ -z "$LATEST_VERSION" ]; then
-            echo "Error: failed to extract TESSL_VERSION from install script" >&2
-            exit 1
-          fi
-          echo "version=$LATEST_VERSION" >> $GITHUB_OUTPUT
-          echo "Latest upstream version: $LATEST_VERSION"
-
-      - name: Get current version from snapcraft.yaml
-        id: current
-        run: |
-          CURRENT_VERSION=$(grep "^version:" snap/snapcraft.yaml | head -1 | sed "s/version: *['\"]\\{0,1\\}\(.*\\)['\"]\\{0,1\\}/\1/" | sed "s/['\"]//g")
-          echo "version=$CURRENT_VERSION" >> $GITHUB_OUTPUT
-          echo "Current snap version: $CURRENT_VERSION"
-
-      - name: Compare versions
-        id: compare
-        run: |
-          if [ "${{ steps.latest.outputs.version }}" != "${{ steps.current.outputs.version }}" ]; then
-            echo "needs_update=true" >> $GITHUB_OUTPUT
-            echo "Version mismatch - update needed"
-          else
-            echo "needs_update=false" >> $GITHUB_OUTPUT
-            echo "Versions match - no update needed"
-          fi
-
-      - name: Update snapcraft.yaml
-        if: steps.compare.outputs.needs_update == 'true'
-        run: |
-          sed -i "s/^version: .*/version: '${{ steps.latest.outputs.version }}'/" snap/snapcraft.yaml
-
-      - name: Create Pull Request
-        if: steps.compare.outputs.needs_update == 'true'
+          sudo apt-get update
+          sudo apt-get install -y python3-yaml openssl
+      - name: Verify stable feed, signed checksums and update recipe
+        id: release
+        run: python3 scripts/update-release.py
+      - name: Create reviewed update PR
+        if: steps.release.outputs.needs_update == 'true'
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: "Update to ${{ steps.latest.outputs.version }}"
-          title: "Update to ${{ steps.latest.outputs.version }}"
+          add-paths: snap/snapcraft.yaml
+          commit-message: "Update to verified Tessl ${{ steps.release.outputs.version }}"
+          title: "Update to Tessl ${{ steps.release.outputs.version }}"
           body: |
-            Automated version update from upstream Tessl installer.
-
-            - Previous: `${{ steps.current.outputs.version }}`
-            - New: `${{ steps.latest.outputs.version }}`
-
-            Source: https://get.tessl.io
-          branch: auto-update-${{ steps.latest.outputs.version }}
+            Updates the recipe version and both architecture checksums from the native stable feed.
+            The upstream SHA256SUMS signature was verified against the repository's pinned release key.
+            Build, official review and offline installed version/help checks are required before edge publication.
+            Stable promotion remains manual. A signing-key change requires separate review.
+          branch: auto-update-${{ steps.release.outputs.version }}
           delete-branch: true
