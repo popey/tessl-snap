@@ -1,6 +1,6 @@
 name: tessl
 base: core24
-version: '0.129.0'
+version: '0.130.0'
 summary: Agent Enablement Platform that gives your agents the context they're missing.
 description: |
   Install usage docs for your favorite open source library from the Tessl Spec Registry
@@ -33,8 +33,8 @@ parts:
       - on amd64: https://install.tessl.io/binaries/$CRAFT_PROJECT_VERSION/tessl-$CRAFT_PROJECT_VERSION-linux-x64.tar.gz
       - on arm64: https://install.tessl.io/binaries/$CRAFT_PROJECT_VERSION/tessl-$CRAFT_PROJECT_VERSION-linux-arm64.tar.gz
     source-checksum:
-      - on amd64: sha256/88250b3cf923a793c24f538000876fc71f2a2ae9e2b45722bbad9ddb18de62b5
-      - on arm64: sha256/9e4bf28b64b6e05fce0b8e4af97a82540b541406d221eb53eec60212d28a380d
+      - on amd64: sha256/ed5b2dbbdd3d3d477a339056d9d33f622276d26ce24ea8e145fcabda65ba974d
+      - on arm64: sha256/380b014fe4d406cb13fd0f57770545d0acb3586317000d75b6275738a99f9fa1
     override-build: |
       install -D -m 0755 tessl-$CRAFT_PROJECT_VERSION-linux-* "$CRAFT_PART_INSTALL/bin/tessl"
       mkdir -p "$CRAFT_PART_INSTALL/usr/share/tessl"
